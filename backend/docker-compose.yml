@@ -1,0 +1,15 @@
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: event_tickets
+      POSTGRES_USER: event_app
+      POSTGRES_PASSWORD: event_app_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - event_ticket_postgres_data:/var/lib/postgresql/data
+
+volumes:
+  event_ticket_postgres_data:

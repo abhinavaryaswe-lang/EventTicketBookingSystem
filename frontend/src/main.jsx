@@ -1,6 +1,16 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import './styles.css';
+
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api';
+
+function getSavedSession() {
+  try {
+    return JSON.parse(localStorage.getItem('gather-session') || 'null');
+  } catch {
+    return null;
+  }
+}
 
 const events = [
   {
@@ -70,6 +80,10 @@ function EventCard({ event, past }) {
 function App() {
   const [activeTab, setActiveTab] = useState('upcoming');
   const [activeNav, setActiveNav] = useState('Home');
+  const [authMode, setAuthMode] = useState(null);
+  const [session, setSession] = useState(getSavedSession);
+  const [authError, setAuthError] = useState('');
+  const [authLoading, setAuthLoading] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [availabilityFilter, setAvailabilityFilter] = useState('all');
@@ -104,6 +118,79 @@ function App() {
     setSortOrder('date-asc');
   };
 
+  useEffect(() => {
+    if (!session?.token) return;
+    fetch(`${API_BASE_URL}/auth/me/`, { headers: { Authorization: `Token ${session.token}` } })
+      .then((response) => {
+        if (!response.ok) throw new Error('Your saved login has expired. Please log in again.');
+        return response.json();
+      })
+      .then((user) => {
+        const nextSession = { token: session.token, user };
+        localStorage.setItem('gather-session', JSON.stringify(nextSession));
+        setSession(nextSession);
+      })
+      .catch(() => {
+        localStorage.removeItem('gather-session');
+        setSession(null);
+      });
+    // Session validation runs once when the app loads.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const openAuth = (mode) => {
+    setAuthError('');
+    setAuthMode(mode);
+  };
+
+  const submitAuth = async (event) => {
+    event.preventDefault();
+    setAuthLoading(true);
+    setAuthError('');
+    const form = new FormData(event.currentTarget);
+    const payload = {
+      username: form.get('username'),
+      password: form.get('password'),
+    };
+    if (authMode === 'signup') payload.phone_number = form.get('phone_number');
+    try {
+      const endpoint = authMode === 'signup' ? 'register' : 'login';
+      const response = await fetch(`${API_BASE_URL}/auth/${endpoint}/`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        const message = Object.entries(result).map(([field, details]) => {
+          const label = field === 'detail' ? '' : `${field.replaceAll('_', ' ')}: `;
+          return `${label}${Array.isArray(details) ? details.join(' ') : details}`;
+        }).join(' ');
+        throw new Error(message || 'Unable to sign in. Please try again.');
+      }
+      const nextSession = { token: result.token, user: result.user };
+      localStorage.setItem('gather-session', JSON.stringify(nextSession));
+      setSession(nextSession);
+      setAuthMode(null);
+    } catch (error) {
+      setAuthError(error instanceof TypeError ? 'Could not reach the server. Check that the backend is running.' : error.message);
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const logout = async () => {
+    if (session?.token) {
+      try {
+        await fetch(`${API_BASE_URL}/auth/logout/`, { method: 'POST', headers: { Authorization: `Token ${session.token}` } });
+      } catch {
+        // Clear the local session even when the API is unreachable.
+      }
+    }
+    localStorage.removeItem('gather-session');
+    setSession(null);
+  };
+
   const navigate = (section) => {
     setActiveNav(section);
     if (section === 'Events') document.getElementById('events')?.scrollIntoView({ behavior: 'smooth' });
@@ -117,7 +204,7 @@ function App() {
         <nav className="main-nav" aria-label="Main navigation">
           {['Home', 'Events'].map((item) => <button key={item} className={`nav-link ${activeNav === item ? 'active' : ''}`} onClick={() => navigate(item)}>{item}</button>)}
         </nav>
-        <div className="auth-actions"><button className="login-button" type="button">Log in</button><button className="signup-button" type="button">Sign up <span aria-hidden="true">↗</span></button></div>
+        <div className="auth-actions">{session?.user ? <><span className="signed-in-user">{session.user.username}</span><button className="login-button" type="button" onClick={logout}>Log out</button></> : <><button className="login-button" type="button" onClick={() => openAuth('login')}>Log in</button><button className="signup-button" type="button" onClick={() => openAuth('signup')}>Sign up <span aria-hidden="true">↗</span></button></>}</div>
       </header>
 
       <main id="home">
@@ -149,6 +236,23 @@ function App() {
         </section>
       </main>
       <footer><a className="brand footer-brand" href="#home"><span className="brand-mark">g.</span><span>gather</span></a><span>Show up for the good stuff.</span><span>© Gather 2026</span></footer>
+      {authMode && <div className="auth-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setAuthMode(null); }}>
+        <section className="auth-dialog" role="dialog" aria-modal="true" aria-labelledby="auth-title">
+          <button className="auth-close" type="button" onClick={() => setAuthMode(null)} aria-label="Close">×</button>
+          <span className="auth-brand-mark">g.</span>
+          <div className="eyebrow auth-eyebrow">GOOD THINGS HAPPEN TOGETHER</div>
+          <h2 id="auth-title">{authMode === 'signup' ? 'Join the good stuff.' : 'Welcome back.'}</h2>
+          <p>{authMode === 'signup' ? 'Create your Gather account to get started.' : 'Log in to your Gather account.'}</p>
+          <form className="auth-form" onSubmit={submitAuth}>
+            <label>Username<input name="username" type="text" autoComplete="username" required maxLength="150" /></label>
+            {authMode === 'signup' && <label>Phone number<input name="phone_number" type="tel" autoComplete="tel" required maxLength="20" /></label>}
+            <label>Password<input name="password" type="password" autoComplete={authMode === 'signup' ? 'new-password' : 'current-password'} required minLength="8" /></label>
+            {authError && <div className="auth-error" role="alert">{authError}</div>}
+            <button className="auth-submit" type="submit" disabled={authLoading}>{authLoading ? 'Please wait…' : authMode === 'signup' ? 'Create account' : 'Log in'}</button>
+          </form>
+          <div className="auth-switch">{authMode === 'signup' ? 'Already have an account?' : 'New to Gather?'} <button type="button" onClick={() => openAuth(authMode === 'signup' ? 'login' : 'signup')}>{authMode === 'signup' ? 'Log in' : 'Sign up'}</button></div>
+        </section>
+      </div>}
     </div>
   );
 }
