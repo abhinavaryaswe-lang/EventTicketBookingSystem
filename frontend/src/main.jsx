@@ -1,0 +1,116 @@
+import React, { useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import './styles.css';
+
+const events = [
+  {
+    id: 'evt-2027-001', code: 'GTHR-001', name: 'Sunset Sounds Festival',
+    venue: 'Harborfront Grounds · Mumbai', category: 'Music', date: '2027-01-16', time: '4:00 PM',
+    price: 1499, seats: 128, art: 'sunset', tag: 'Selling fast', icon: '♫',
+  },
+  {
+    id: 'evt-2027-002', code: 'GTHR-002', name: 'The Makers Market',
+    venue: 'The Glasshouse · Bengaluru', category: 'Arts & culture', date: '2027-01-24', time: '11:00 AM',
+    price: 450, seats: 86, art: 'market', tag: 'Local favorite', icon: '✳',
+  },
+  {
+    id: 'evt-2027-003', code: 'GTHR-003', name: 'Ideas After Hours',
+    venue: 'Indiranagar Social · Bengaluru', category: 'Talks & workshops', date: '2027-02-06', time: '6:30 PM',
+    price: 799, seats: 54, art: 'ideas', tag: 'New', icon: '✦',
+  },
+  {
+    id: 'evt-2026-018', code: 'GTHR-018', name: 'City Lights Live',
+    venue: 'Phoenix Arena · Pune', category: 'Music', date: '2026-11-22', time: '7:00 PM',
+    price: 1199, seats: 0, art: 'lights', tag: 'Past event', icon: '✺',
+  },
+];
+
+const formatDate = (date) => new Intl.DateTimeFormat('en-IN', {
+  day: 'numeric', month: 'short', year: 'numeric',
+}).format(new Date(`${date}T12:00:00`));
+
+function CalendarIcon() {
+  return <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M7.5 3.5v3M16.5 3.5v3M4 9.5h16"/></svg>;
+}
+
+function PinIcon() {
+  return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 10.2c0 5.2-7 10.2-7 10.2S5 15.4 5 10.2a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.2"/></svg>;
+}
+
+function EventCard({ event, past }) {
+  return (
+    <article className={`event-card ${past ? 'is-past' : ''}`}>
+      <div className={`event-art art-${event.art}`}>
+        <div className="art-grid" />
+        <span className="category-pill">{event.category}</span>
+        <span className="art-symbol" aria-hidden="true">{event.icon}</span>
+        <div className="art-caption"><span>GATHER PRESENTS</span><strong>{event.name}</strong></div>
+        {past && <div className="past-overlay"><span>EVENT ENDED</span></div>}
+      </div>
+      <div className="event-body">
+        <div className="event-title-row">
+          <div><span className="event-code">{event.code} <span>·</span> {event.id}</span><h3>{event.name}</h3></div>
+          {!past && <span className="event-tag">{event.tag}</span>}
+        </div>
+        <div className="event-meta">
+          <div className="meta-line"><CalendarIcon /><span>{formatDate(event.date)} <i>·</i> {event.time}</span></div>
+          <div className="meta-line"><PinIcon /><span>{event.venue}</span></div>
+        </div>
+        <div className="event-footer">
+          <div className="price"><strong>₹{event.price.toLocaleString('en-IN')}</strong><span>/ person</span><small>{past ? 'Event has ended' : `${event.seats} seats available`}</small></div>
+          <button className={`book-button ${past ? 'disabled' : ''}`} type="button" disabled={past} aria-label={past ? `${event.name} has ended` : `Book ${event.name}`}>
+            {past ? 'Ended' : 'Book tickets'} {!past && <span aria-hidden="true">↗</span>}
+          </button>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+function App() {
+  const [activeTab, setActiveTab] = useState('upcoming');
+  const [activeNav, setActiveNav] = useState('Home');
+  const upcoming = events.filter((event) => new Date(`${event.date}T23:59:59`) >= new Date());
+  const past = events.filter((event) => new Date(`${event.date}T23:59:59`) < new Date());
+  const visibleEvents = activeTab === 'upcoming' ? upcoming : past;
+
+  const navigate = (section) => {
+    setActiveNav(section);
+    if (section === 'Events') document.getElementById('events')?.scrollIntoView({ behavior: 'smooth' });
+    else window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  return (
+    <div className="app-shell min-h-screen antialiased">
+      <header className="topbar">
+        <a className="brand" href="#home" onClick={() => navigate('Home')} aria-label="Gather home"><span className="brand-mark">g.</span><span>gather</span></a>
+        <nav className="main-nav" aria-label="Main navigation">
+          {['Home', 'Events'].map((item) => <button key={item} className={`nav-link ${activeNav === item ? 'active' : ''}`} onClick={() => navigate(item)}>{item}</button>)}
+        </nav>
+        <div className="auth-actions"><button className="login-button" type="button">Log in</button><button className="signup-button" type="button">Sign up <span aria-hidden="true">↗</span></button></div>
+      </header>
+
+      <main id="home">
+        <section className="hero">
+          <div className="hero-copy"><div className="eyebrow"><span className="eyebrow-dot" /> GOOD THINGS HAPPEN TOGETHER</div><h1>Make room for<br /><span>something memorable.</span></h1><p>Find the people, places and moments that make a day feel like yours.</p><button className="hero-cta" onClick={() => navigate('Events')}>Explore events <span aria-hidden="true">↓</span></button></div>
+          <div className="hero-art" aria-label="Abstract colorful event poster">
+            <div className="hero-glow" /><div className="hero-ring ring-one" /><div className="hero-ring ring-two" /><div className="hero-sun" /><div className="hero-orbit orbit-one" /><div className="hero-orbit orbit-two" /><span className="hero-art-label">YOUR NEXT STORY<br />STARTS HERE</span><span className="hero-index">01 / 04</span>
+          </div>
+          <div className="hero-stamp"><span>✳</span><small>FIND YOUR<br />PEOPLE</small></div>
+        </section>
+
+        <section id="events" className="events-section">
+          <div className="section-heading"><div><div className="eyebrow section-eyebrow">A LITTLE SOMETHING FOR EVERYONE</div><h2>Pick your next <span>good day.</span></h2></div><a className="see-all" href="#events" onClick={() => { setActiveTab('upcoming'); setActiveNav('Events'); }}>Browse all events <span aria-hidden="true">↗</span></a></div>
+          <div className="event-controls"><div className="event-tabs" role="tablist" aria-label="Event dates">
+            <button role="tab" aria-selected={activeTab === 'upcoming'} className={activeTab === 'upcoming' ? 'selected' : ''} onClick={() => setActiveTab('upcoming')}>Upcoming <span>{upcoming.length}</span></button>
+            <button role="tab" aria-selected={activeTab === 'past'} className={activeTab === 'past' ? 'selected' : ''} onClick={() => setActiveTab('past')}>Past events</button>
+          </div><span className="list-note"><span className="live-dot" /> Handpicked for your calendar</span></div>
+          <div className="event-grid">{visibleEvents.map((event) => <EventCard key={event.id} event={event} past={activeTab === 'past'} />)}</div>
+        </section>
+      </main>
+      <footer><a className="brand footer-brand" href="#home"><span className="brand-mark">g.</span><span>gather</span></a><span>Show up for the good stuff.</span><span>© Gather 2026</span></footer>
+    </div>
+  );
+}
+
+createRoot(document.getElementById('root')).render(<React.StrictMode><App /></React.StrictMode>);
