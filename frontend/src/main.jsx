@@ -70,9 +70,39 @@ function EventCard({ event, past }) {
 function App() {
   const [activeTab, setActiveTab] = useState('upcoming');
   const [activeNav, setActiveNav] = useState('Home');
+  const [searchTerm, setSearchTerm] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('all');
+  const [availabilityFilter, setAvailabilityFilter] = useState('all');
+  const [sortOrder, setSortOrder] = useState('date-asc');
   const upcoming = events.filter((event) => new Date(`${event.date}T23:59:59`) >= new Date());
   const past = events.filter((event) => new Date(`${event.date}T23:59:59`) < new Date());
-  const visibleEvents = activeTab === 'upcoming' ? upcoming : past;
+  const categories = [...new Set(events.map((event) => event.category))].sort();
+  const normalizedSearch = searchTerm.trim().toLocaleLowerCase();
+  const visibleEvents = (activeTab === 'upcoming' ? upcoming : past)
+    .filter((event) => categoryFilter === 'all' || event.category === categoryFilter)
+    .filter((event) => availabilityFilter === 'all' || event.seats > 0)
+    .filter((event) => {
+      if (!normalizedSearch) return true;
+      const searchableDetails = [
+        event.id, event.code, event.name, event.venue, event.category,
+        event.date, formatDate(event.date), event.time, event.price, event.seats, event.tag,
+      ].join(' ').toLocaleLowerCase();
+      return searchableDetails.includes(normalizedSearch);
+    })
+    .sort((first, second) => {
+      if (sortOrder === 'date-desc') return second.date.localeCompare(first.date);
+      if (sortOrder === 'price-asc') return first.price - second.price;
+      if (sortOrder === 'price-desc') return second.price - first.price;
+      if (sortOrder === 'name-asc') return first.name.localeCompare(second.name);
+      return first.date.localeCompare(second.date);
+    });
+
+  const clearFilters = () => {
+    setSearchTerm('');
+    setCategoryFilter('all');
+    setAvailabilityFilter('all');
+    setSortOrder('date-asc');
+  };
 
   const navigate = (section) => {
     setActiveNav(section);
@@ -105,7 +135,17 @@ function App() {
             <button role="tab" aria-selected={activeTab === 'upcoming'} className={activeTab === 'upcoming' ? 'selected' : ''} onClick={() => setActiveTab('upcoming')}>Upcoming <span>{upcoming.length}</span></button>
             <button role="tab" aria-selected={activeTab === 'past'} className={activeTab === 'past' ? 'selected' : ''} onClick={() => setActiveTab('past')}>Past events</button>
           </div><span className="list-note"><span className="live-dot" /> Handpicked for your calendar</span></div>
-          <div className="event-grid">{visibleEvents.map((event) => <EventCard key={event.id} event={event} past={activeTab === 'past'} />)}</div>
+          <div className="filter-toolbar">
+            <label className="event-search">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.2 4.2"/></svg>
+              <input type="search" value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} placeholder="Search name, ID, venue, code…" aria-label="Search events by name, ID, code, venue, category, date, time, price, or seats" />
+            </label>
+            <label className="filter-select-wrap"><span className="sr-only">Filter by category</span><select value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)} aria-label="Filter by category"><option value="all">All categories</option>{categories.map((category) => <option key={category} value={category}>{category}</option>)}</select></label>
+            <label className="filter-select-wrap availability-select"><span className="sr-only">Filter by availability</span><select value={availabilityFilter} onChange={(event) => setAvailabilityFilter(event.target.value)} aria-label="Filter by ticket availability"><option value="all">Any availability</option><option value="available">Seats available</option></select></label>
+            <label className="filter-select-wrap sort-select"><span className="sr-only">Sort events</span><select value={sortOrder} onChange={(event) => setSortOrder(event.target.value)} aria-label="Sort events"><option value="date-asc">Date: soonest</option><option value="date-desc">Date: latest</option><option value="price-asc">Price: low to high</option><option value="price-desc">Price: high to low</option><option value="name-asc">Name: A to Z</option></select></label>
+          </div>
+          <div className="result-summary" aria-live="polite"><span>{visibleEvents.length} {visibleEvents.length === 1 ? 'event' : 'events'} found</span>{(searchTerm || categoryFilter !== 'all' || availabilityFilter !== 'all' || sortOrder !== 'date-asc') && <button type="button" onClick={clearFilters}>Clear filters</button>}</div>
+          {visibleEvents.length > 0 ? <div className="event-grid">{visibleEvents.map((event) => <EventCard key={event.id} event={event} past={activeTab === 'past'} />)}</div> : <div className="empty-results"><span className="empty-icon">⌕</span><h3>No events match those filters</h3><p>Try another search or clear your filters to see all {activeTab} events.</p><button type="button" onClick={clearFilters}>Clear filters</button></div>}
         </section>
       </main>
       <footer><a className="brand footer-brand" href="#home"><span className="brand-mark">g.</span><span>gather</span></a><span>Show up for the good stuff.</span><span>© Gather 2026</span></footer>
