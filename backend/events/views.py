@@ -2,6 +2,8 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 from uuid import UUID
 
+from django.db import transaction
+from django.db.models.deletion import ProtectedError
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -15,7 +17,8 @@ from .serializers import EventSearchSerializer, EventSerializer
 
 
 def upcoming_events():
-    return Event.objects.filter(event_date__gte=timezone.localdate())
+    now = timezone.localtime()
+    return Event.objects.filter(Q(event_date__gt=now.date()) | Q(event_date=now.date(), event_time__gt=now.time()))
 
 
 class EventCollectionView(APIView):
@@ -94,5 +97,11 @@ class EventAdminDetailView(APIView):
 
     def delete(self, request, event_id):
         event = get_object_or_404(Event, pk=event_id)
-        event.delete()
+        try:
+            event.delete()
+        except ProtectedError:
+            return Response(
+                {"detail": "This event has bookings and cannot be deleted."},
+                status=status.HTTP_409_CONFLICT,
+            )
         return Response(status=status.HTTP_204_NO_CONTENT)

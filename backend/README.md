@@ -34,3 +34,14 @@ All event endpoints require `Authorization: Token <token>`. Listing and search a
 - `DELETE /api/events/<uuid>/` removes an event (admin only).
 
 Create and update request fields are `event_code`, `name`, `venue`, `category`, `event_date` (`YYYY-MM-DD`), `event_time` (`HH:MM`), `ticket_price`, and `seats_available`. Category must be `concert`, `conference`, `sports`, or `theatre`. Event IDs are generated UUIDs and event codes are unique.
+
+## Booking endpoints
+
+All booking endpoints require `Authorization: Token <token>`.
+
+- `POST /api/events/<uuid>/book/` with `{"tickets": 2}` reserves tickets for the authenticated user and decrements available seats in a database transaction.
+- `POST /api/events/<uuid>/add-seats/` with `{"seats": 50}` adds seats (admin only).
+- `GET /api/bookings/me/` lists only the authenticated user's bookings.
+- `POST /api/bookings/<booking-uuid>/cancel/` cancels a booking owned by the authenticated user and restores its seats. A booking can be cancelled only once.
+
+Events with bookings cannot be deleted, preserving booking history; the event delete endpoint returns `409 Conflict` for those events.
