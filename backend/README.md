@@ -45,3 +45,9 @@ All booking endpoints require `Authorization: Token <token>`.
 - `POST /api/bookings/<booking-uuid>/cancel/` cancels a booking owned by the authenticated user and restores its seats. A booking can be cancelled only once.
 
 Events with bookings cannot be deleted, preserving booking history; the event delete endpoint returns `409 Conflict` for those events.
+
+## Run tests
+
+From this folder, run `python manage.py test accounts.tests events.tests bookings.tests --settings=event_backend.test_settings`. These API tests use an in-memory SQLite database so they do not need a running PostgreSQL server; normal app settings still use PostgreSQL. The SQLite test run checks endpoint behavior but does not exercise PostgreSQL row-lock concurrency.
+
+To compile the frontend, run `npm run build` in `../frontend`.
