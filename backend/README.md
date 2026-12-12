@@ -1,6 +1,6 @@
 # Event ticket backend
 
-Django REST API for customer accounts, token login, and a PostgreSQL user table. Public signup always creates a `non_admin` customer. Admin accounts should be created with Django's `createsuperuser` command; superusers are assigned the `admin` role.
+Django REST API for customer accounts, token login, PostgreSQL users, and event management. Public signup always creates a `non_admin` customer. Admin accounts should be created with Django's `createsuperuser` command; superusers are assigned the `admin` role.
 
 ## Local setup
 
@@ -22,3 +22,15 @@ The frontend uses `http://127.0.0.1:8000/api/auth/` by default. Set `VITE_API_BA
 - `POST /api/auth/logout/` with `Authorization: Token <token>`; revokes the token.
 
 User IDs are UUIDs. Usernames and phone numbers must be unique. Passwords are validated and stored using Django's password hashing.
+
+## Event endpoints
+
+All event endpoints require `Authorization: Token <token>`. Listing and search are available to any authenticated user. Creating, updating, and deleting events require a user with the `admin` role.
+
+- `GET /api/events/` lists upcoming events.
+- `GET /api/events/search/` searches upcoming events. Use any combination of `q`, `name`, `venue`, `category`, `date_from` (`YYYY-MM-DD`), `date_to` (`YYYY-MM-DD`), `price_min`, and `price_max` query parameters.
+- `POST /api/events/` creates an event (admin only).
+- `PUT /api/events/<uuid>/` replaces an event's details (admin only).
+- `DELETE /api/events/<uuid>/` removes an event (admin only).
+
+Create and update request fields are `event_code`, `name`, `venue`, `category`, `event_date` (`YYYY-MM-DD`), `event_time` (`HH:MM`), `ticket_price`, and `seats_available`. Category must be `concert`, `conference`, `sports`, or `theatre`. Event IDs are generated UUIDs and event codes are unique.
