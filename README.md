@@ -1,3 +1,7 @@
+# Chat history link for building this project with ChatGPT
+
+https://chatgpt.com/s/cx_6b1e45b59f90819198e425c125516976
+
 # Gather Event Ticket Booking System
 
 Gather is a starter event discovery and ticket booking project. It includes a React frontend and a Django REST API backed by PostgreSQL. Customers can browse upcoming events, book tickets, and manage their bookings. Admins can create and update events, add seats, and remove events that have no booking history.
